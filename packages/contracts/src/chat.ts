@@ -49,6 +49,8 @@ export interface ChatMessage {
   id: string;
   /** Identifies the submitting client's message while it is reconciled with the chat history. */
   clientMessageId?: string;
+  /** The sidechat saved this input but timed out before submitting it for execution. */
+  preparationTimedOut?: true;
   role: 'user' | 'assistant';
   canFork?: true;
   /** Only the final inherited reply links to the immediate parent side chat. */

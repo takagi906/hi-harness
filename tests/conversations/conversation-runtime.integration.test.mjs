@@ -1298,6 +1298,32 @@ async function titleFixture(t, { runtimes = fakeRuntimes(), sessionModel, ...opt
   };
 }
 
+test('a sidechat keeps a preparation timeout on the original input after a successful follow-up and restart', async (t) => {
+  const side = await titleFixture(t, {
+    preparationTimeoutMs: 1000,
+    context: {
+      compile(context, input) {
+        if (input.trigger.text === 'Which files changed?') return new Promise(() => {});
+        return compileConversationContext(context, input);
+      },
+    },
+  });
+  await side.waitForTurn(await side.send('Which files changed?'), 'failed');
+  const failed = await side.chat.get(owner, side.conversationId);
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.runId, undefined);
+  assert.equal(failed.messages[0].preparationTimedOut, true);
+  await side.finishTurn('Continue');
+  await side.restart();
+  const reopened = await side.chat.get(owner, side.conversationId);
+  assert.equal(reopened.status, 'succeeded');
+  assert.deepEqual(
+    reopened.messages.filter((m) => m.preparationTimedOut).map((m) => m.id),
+    [failed.messages[0].id],
+  );
+  assert.ok(reopened.messages.some((m) => m.text === 'Continue'));
+});
+
 test('forking a finished reply skips later queued inputs and cannot cross account or chat boundaries', async (t) => {
   const runtimes = fakeRuntimes({ approvals: true });
   let forks = 0;

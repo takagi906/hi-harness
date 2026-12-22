@@ -18,6 +18,10 @@ For `antigravity` and `gemini`, the Client SDK reads settings with `GET /v1/harn
 
 If `savedCredentialUnreadable` is true, the CLI can use its native sign-in. Ask the administrator to reset the saved key with `{ "clear": true }` before replacing it.
 
+## Check a sidechat input after a timeout
+
+A user message with `preparationTimedOut: true` was saved but timed out before execution started. Display the notice on that message even when a later turn succeeds. For example, sending “Continue” starts a separate turn. Send the original question again to run it. An absent flag alone does not confirm delivery.
+
 ## Send images with a chat message
 
 The Gateway resolves uploaded attachment IDs on the Runtime host. The conversation queue selects attachments from the current user message and any held user messages being sent for the first time. Restoring history, quoting a message or recovering a missing reply keeps the text without reopening earlier attachments. For example, after a restart you can ask about a previous answer even if an old screenshot was deleted. Attach the image again if you want the model to inspect its pixels.

@@ -3563,6 +3563,11 @@ export function ChatView({
                     : t('desktop.chat.answerUnconfirmed')}
                 </span>
               )}
+              {message.preparationTimedOut && (
+                <span className="steering-status danger" role="status">
+                  {t('desktop.chat.preparationTimedOut')}
+                </span>
+              )}
               {(sendingStatus || message.steering) && (
                 <span className="steering-status" role="status">
                   {sendingStatus ?? steeringStatus(message.steering!)}
@@ -3634,6 +3639,9 @@ export function ChatView({
         )}
         {chat &&
           (chat.status === 'failed' || chat.status === 'unknown_outcome') &&
+          !rows.some(
+            ({ message }) => message.id === chat.turnMessageId && message.preparationTimedOut,
+          ) &&
           !(chat.writerBlocked && chat.failureReason === 'runtime_session_busy') && (
             <div className="runtime-progress" role="status">
               <strong>

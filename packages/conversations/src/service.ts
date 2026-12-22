@@ -222,7 +222,7 @@ export class ConversationPreparationError extends Error {
   }
 }
 const terminal = (state: TurnView['state']) => ['succeeded', 'failed', 'cancelled'].includes(state);
-const preparationTimeout = 'Conversation preparation timed out';
+export const preparationTimeout = 'Conversation preparation timed out';
 export const unconfirmedExecution = 'Execution ended without a confirmed result';
 export const backgroundExpired = 'background_start_expired';
 export const backgroundBudgetExhausted = 'background_budget_exhausted';
