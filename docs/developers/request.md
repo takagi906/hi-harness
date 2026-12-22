@@ -20,7 +20,9 @@ If `savedCredentialUnreadable` is true, the CLI can use its native sign-in. Ask 
 
 ## Check a sidechat input after a timeout
 
-A user message with `preparationTimedOut: true` was saved but timed out before execution started. Display the notice on that message even when a later turn succeeds. For example, sending “Continue” starts a separate turn. Send the original question again to run it. An absent flag alone does not confirm delivery.
+When a sidechat times out preparing a user message before dispatch, the Runtime keeps the original turn at the front of the queue. It rechecks authorization and retries preparation once. A slow retry waits for completion, cancellation or service restart. For example, “Continue” queues behind the original question. When the snapshot includes `retryingPreparationTurnId`, show progress and use `cancelTurn(conversationId, retryingPreparationTurnId)` to stop only that turn. Do not resend the question.
+
+Earlier versions could close a turn before dispatch. Only those failed inputs show `preparationTimedOut: true` on the message. They require manual resubmission if still needed. Neither flag authorizes replay when delivery is uncertain.
 
 ## Send images with a chat message
 

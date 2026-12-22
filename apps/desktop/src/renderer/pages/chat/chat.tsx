@@ -1900,20 +1900,21 @@ export function ChatView({
       (opener?.isConnected ? opener : persona.current)?.focus();
     });
   };
+  const retryTurnId = chat?.status === 'queued' ? chat.retryingPreparationTurnId : undefined;
+  const canStop = active(chat) || Boolean(retryTurnId);
   useEffect(() => {
-    if (!active(chat)) {
-      stopRequested.current = false;
-      setStopping(false);
-    }
-  }, [chat?.status]);
+    stopRequested.current = false;
+    setStopping(false);
+  }, [canStop, chat?.conversationId, chat?.turnMessageId]);
   async function stopExecution() {
-    if (!active(chat) || stopRequested.current) return;
+    if (!chat || !canStop || stopRequested.current) return;
     const version = viewVersion.current;
     stopRequested.current = true;
     setStopping(true);
     setError('');
     try {
-      await client.interrupt(chat.conversationId);
+      if (retryTurnId) await client.cancelTurn(chat.conversationId, retryTurnId);
+      else await client.interrupt(chat.conversationId);
       // The execution receipt, not the HTTP response, determines the final state.
       if (mounted.current && version === viewVersion.current) subscription.current?.refresh();
     } catch {
@@ -2571,7 +2572,10 @@ export function ChatView({
     chat?.backgroundPause ??
     (chat?.backgroundPauseReason ? { reason: chat.backgroundPauseReason } : undefined);
   function loadingStatus() {
-    if (chat?.status === 'queued') return t(stopping ? 'desktop.chat.stopping' : labels.queued);
+    if (chat?.status === 'queued') {
+      if (stopping) return t('desktop.chat.stopping');
+      return t(retryTurnId ? 'desktop.chat.retryingPreparation' : labels.queued);
+    }
     if (!active(chat) || ended || currentRun?.endedAt) return;
     if (stopping) return t('desktop.chat.stopping');
     if (chat.userInputRequests?.length) return t('desktop.chat.waitingForAnswer');
@@ -4007,7 +4011,7 @@ export function ChatView({
                     {active(chat) ? t('desktop.chat.addInstructions') : <Icon name="arrow" />}
                   </button>
                 ) : null}
-                {active(chat) && (
+                {canStop && (
                   <button
                     type="button"
                     className="stop-execution icon-button"

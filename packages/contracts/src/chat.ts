@@ -135,6 +135,8 @@ export interface ChatSnapshot {
   writerBlocked?: true;
   /** Trigger of the turn represented by status, including queued turns without a Run ID. */
   turnMessageId?: string;
+  /** The original sidechat input is still queued while preparation retries. */
+  retryingPreparationTurnId?: string;
   /** Queued automatic work is waiting for admission; user input remains available. */
   backgroundPause?: import('./background-budget.js').BackgroundPause;
   /** Compatibility with clients that only display a budget-exhausted banner. */
