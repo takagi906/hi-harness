@@ -160,6 +160,47 @@ function fakeRuntimes({
   return runtimes;
 }
 
+test('a buffered runtime stream yields to the event loop before draining', async (t) => {
+  const storage = await openSqliteStorage({ dataRoot: await directory(t) });
+  const runtimes = fakeRuntimes();
+  const adapter = await runtimes.acquire();
+  const sequences = [];
+  const checkpoint = Promise.withResolvers();
+  adapter.observe = async function* ({ nativeRunId }) {
+    yield { nativeRunId, sequence: 1, type: 'started' };
+    setImmediate(() => checkpoint.resolve(sequences.length));
+    for (let sequence = 2; sequence <= 129; sequence++) {
+      yield { nativeRunId, sequence, type: 'text', itemId: 'reply', mode: 'append', text: 'x' };
+    }
+    yield { nativeRunId, sequence: 130, type: 'terminal', state: 'succeeded' };
+  };
+  const bundle = createRuntimeConversationService({
+    storage,
+    runtimes,
+    runtimeProfileId: 'codex',
+    onRunEvent: (_context, _runId, event) => sequences.push(event.sequence),
+  });
+  t.after(async () => {
+    await bundle.close();
+    await storage.close();
+  });
+  const { conversationId } = await bundle.chat.createHistoryDraft(owner, 'codex', randomUUID());
+  await bundle.conversations.send(owner, {
+    conversationId,
+    text: 'stream',
+    clientMessageId: 'stream',
+  });
+  const processed = await checkpoint.promise;
+  await eventually(
+    async () => (await bundle.chat.get(owner, conversationId)).status === 'succeeded',
+  );
+  assert.deepEqual(
+    sequences,
+    Array.from({ length: 130 }, (_, i) => i + 1),
+  );
+  assert.ok(processed < 129, 'the entire text backlog ran before the event loop checkpoint');
+});
+
 test('live chat shows only the active run while stored tool traces remain complete', async (t) => {
   const storage = await openSqliteStorage({ dataRoot: await directory(t) });
   const runtimes = fakeRuntimes();
