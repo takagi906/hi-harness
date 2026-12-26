@@ -2504,6 +2504,7 @@ function PersonalAgentApp({
                       historyOpen: goalHistory,
                       onHistoryChange: setGoalHistory,
                       backToChat: inGoalChat,
+                      onOpenChat: () => changeGoalConversation(true),
                     }}
                     onMessageSubmitted={() => changeGoalConversation(true)}
                     draftAddition={additions.find((item) => item.goalId === selectedGoal.goalId)}

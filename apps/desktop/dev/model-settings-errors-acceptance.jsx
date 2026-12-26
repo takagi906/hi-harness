@@ -241,8 +241,13 @@ async function verifyChatFeedback(language) {
       throw Error('The send error should only appear on the message');
     await setDraft('Follow up with Enter');
     const input = document.querySelector('.composer [role="textbox"]');
-    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-    await act(async () => input.dispatchEvent(enter));
+    const enter = (field) =>
+      act(async () =>
+        field.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        ),
+      );
+    await enter(input);
     if (sent.length !== 2 || sent[0] !== 'One more thing' || sent[1] !== 'Follow up with Enter')
       throw Error('Click and Enter should each send one follow-up to the running chat');
 
@@ -285,6 +290,68 @@ async function verifyChatFeedback(language) {
       document.querySelector('.draft-quote-count')?.textContent !== t('desktop.quotes.one')
     )
       throw Error('A manual retry should keep quote order and leave newer quotes alone');
+
+    const renderGoal = (inConversation) =>
+      act(async () =>
+        root.render(
+          <ChatView
+            key="goal"
+            goal={{ goalId: 'goal', title: 'Goal' }}
+            agentName="Fixture"
+            initialChat={{ ...chat, purpose: 'goal', messages }}
+            composerDrafts={drafts}
+            embedded={{
+              backToChat: inConversation,
+              historyOpen: false,
+              onHistoryChange: noop,
+              onOpenChat: noop,
+            }}
+            onOpenSettings={noop}
+            harnessRevision={0}
+            modelSettingsRevision={0}
+          />,
+        ),
+      );
+    const comments = () =>
+      [...document.querySelectorAll('.draft-quote-comment')].map((node) => node.textContent);
+    const deliveries = [];
+    client.send = async (_id, _text, _clientId, _display, _refs, quotes) => {
+      deliveries.push(quotes);
+      return { messages };
+    };
+    for (const submit of ['Enter', 'button']) {
+      await renderGoal(true);
+      for (const [index, comment] of ['Drop', 'Keep'].entries()) {
+        await quote(index);
+        const editor = document.querySelector('.quote-editor textarea');
+        editor.value = comment;
+        await enter(editor);
+      }
+      await renderGoal(false);
+      await setDraft('Compare');
+      const count = document.querySelector('.draft-quote-count');
+      if (count?.textContent !== t('desktop.quotes.count', { count: 2 }))
+        throw Error('Docking the Goal composer hid the pending quotes');
+      await act(async () => count.click());
+      if (comments().join() !== 'Drop,Keep') throw Error('Missing docked previews');
+      await act(async () =>
+        document
+          .querySelector(`.draft-quote-actions [aria-label="${t('desktop.quotes.remove')}"]`)
+          .click(),
+      );
+      if (comments().join() !== 'Keep') throw Error('Removed the wrong quote');
+      await act(async () => count.click());
+      if (submit === 'Enter') await enter(document.querySelector('.reference-composer'));
+      else await act(async () => expectAction('arrow').click());
+      const quotes = deliveries.shift();
+      if (
+        deliveries.length ||
+        quotes?.length !== 1 ||
+        quotes[0].messageId !== '1' ||
+        quotes[0].comment !== 'Keep'
+      )
+        throw Error(submit + ' should send only the remaining quote');
+    }
   } finally {
     await act(async () => root.unmount());
   }

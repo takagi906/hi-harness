@@ -144,7 +144,7 @@ import type {
   ConversationRunSummary,
   MessageContent,
 } from '@hi-harness/contracts';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { ModelPicker, type ExecutionSelectionPatch } from '../models/model-picker.js';
 import { PermissionMenu } from './permission-menu.js';
 import type { RuntimeSelection } from '../harnesses/harness-settings.js';
@@ -952,6 +952,7 @@ export function ChatView({
     historyOpen: boolean;
     onHistoryChange(open: boolean): void;
     backToChat: boolean;
+    onOpenChat(): void;
   };
   onLatestAssistantMessageChange?: ((text: string) => void) | undefined;
   modelSettingsContainer?: HTMLElement | null;
@@ -4049,11 +4050,15 @@ export function ChatView({
                 setAttachments((items) => items.filter((item) => item.path !== path))
               }
             />
-            {hasQuotes && !messagesHidden && (
+            {hasQuotes && !hidden && (
               <QuoteList
                 composer={composerForm}
                 items={quotes}
-                onEdit={(item) => void jumpToQuotedMessage(item.preview.messageId, item.localId)}
+                onEdit={(item) => {
+                  // Mount the Goal timeline before looking up the quote marker.
+                  if (messagesHidden && embedded) flushSync(embedded.onOpenChat);
+                  void jumpToQuotedMessage(item.preview.messageId, item.localId);
+                }}
                 onRemove={(item) => {
                   removeQuote(item);
                   if (quotes.length === 1) composerInput.current?.focus();
