@@ -66,12 +66,15 @@ export async function sidechatHandoff(
       (!m.steering || m.steering.receipt.status === 'accepted')
     );
   }
-  function add(role: 'user' | 'assistant', text: string) {
-    const body = clean(text);
+  function add(role: 'user' | 'assistant', text: string, quotes?: MessageView['quotes']) {
+    const body = clean(quoteHistoryText(text, quotes));
     if (!body) return;
-    latest[role] ??= line(body.slice(0, 401))
-      .slice(0, 400)
-      .replace(/[\uD800-\uDBFF]$/, '');
+    // Keep quoted turns in the transcript only, without repeating a partial quote in status.
+    latest[role] ??= quotes?.length
+      ? ''
+      : line(body.slice(0, 401))
+          .slice(0, 400)
+          .replace(/[\uD800-\uDBFF]$/, '');
     const turn = (role === 'user' ? 'User: ' : 'Assistant: ') + body;
     const remaining = MAX_SNAPSHOT_CHARS - length - (parts.length ? 2 : 0);
     if (turn.length > remaining) {
@@ -103,7 +106,7 @@ export async function sidechatHandoff(
       if (!rows.length) break;
       throughSeq = rows[0]!.value.seq - 1;
       for (const { value: m } of rows.reverse()) {
-        if (include(m)) add(m.role, (m.displayText ?? m.text) || quoteHistoryText(m.quotes));
+        if (include(m)) add(m.role, m.displayText ?? m.text, m.quotes);
         if (omitted) return;
       }
     }
@@ -125,7 +128,7 @@ export async function sidechatHandoff(
         break;
       }
       for (const m of page.messages.reverse()) {
-        add(m.role, m.text || quoteHistoryText(m.quotes));
+        add(m.role, m.text, m.quotes);
         if (omitted) break;
       }
       cursor = page.nextCursor;

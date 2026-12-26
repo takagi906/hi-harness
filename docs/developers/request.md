@@ -43,6 +43,8 @@ To retry a send, reuse the same `clientMessageId` and content. The Runtime saves
 
 In chat history, render `quotes` when present. Fall back to `quote` for older messages. V2 also exposes the first entry as `quote` so older clients can show it. Quoting the whole message again uses its visible body without the earlier excerpts or comments.
 
+When you reference a locally saved session or switch Runtimes in a sidechat, the history includes the visible body followed by the V2 quotes in order. Each comment follows its excerpt. For example, the comment “Weekly instead?” stays with “Daily backups”. Hidden input context stays out of the transcript.
+
 ## Send images with a chat message
 
 The first message in a new desktop sidechat can contain just an image. With no caption, the Runtime uses the first attachment’s filename for the title. Retrying the same submission reuses both the draft and message IDs and preserves a title you set manually.

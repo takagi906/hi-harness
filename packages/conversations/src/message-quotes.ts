@@ -25,11 +25,14 @@ export async function renderMessageQuotes(quotes: readonly MessageQuote[], messa
   return text;
 }
 
-// Preserve older quote-only messages in plain-text history.
-export function quoteHistoryText(quotes?: readonly MessageQuote[]) {
-  return (
-    quotes?.flatMap(({ text, comment }) => (comment ? [text, comment] : [text])).join('\n\n') ?? ''
-  );
+export function quoteHistoryText(body: string, quotes?: readonly MessageQuote[]) {
+  if (!quotes?.length) return body;
+  const parts = body ? [body] : [];
+  for (const { text, comment } of quotes) {
+    const excerpt = '> ' + text.replace(/\r\n?|\n/g, '\n> ');
+    parts.push(comment ? excerpt + '\n↳ ' + comment.replace(/\r\n?|\n/g, '\n↳ ') : excerpt);
+  }
+  return parts.join('\n\n');
 }
 
 export async function resolveMessageQuotes(

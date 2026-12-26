@@ -2848,7 +2848,7 @@ test('a historical quote-only turn keeps both questions in session references an
   const main = await completed(2);
   const id = main.nativeSessionId;
   const reference = await bundle.referenceProviders(owner)[0].read({ id });
-  assert.ok(reference.content.includes('Beta\n\nWhy Beta?\n\nAlpha\n\nWhy Alpha?'));
+  assert.ok(reference.content.includes('> Beta\n↳ Why Beta?\n\n> Alpha\n↳ Why Alpha?'));
   assert.ok(!reference.content.includes('（无正文）'));
   const side = await bundle.chat.resumeHistorySession(owner, profileId, { nativeSessionId: id });
   const resumed = side.messages.find((m) => m.quotes);
@@ -2867,6 +2867,60 @@ test('a historical quote-only turn keeps both questions in session references an
     quote: { mode: 'message', messageId: resumed.quote.messageId },
   });
   assert.equal(next.messages.find((m) => m.text === 'Explain both').quote.text, source.text);
+});
+
+test('references and sidechat handoffs keep visible bodies and ordered quote comments', async (t) => {
+  const runtimes = fakeRuntimes();
+  const { bundle, profileId } = await transcriptFixture(t, runtimes, () => assert.fail());
+  const profiles = runtimes.list();
+  runtimes.list = () => [...profiles, { ...profiles[0], profileId: 'second' }];
+  const { chat } = bundle;
+  const send = async ({ conversationId }, input) => {
+    const count = runtimes.calls.length;
+    await chat.append(owner, { conversationId, clientMessageId: randomUUID(), ...input });
+    return eventually(async () => {
+      const view = await chat.get(owner, conversationId);
+      return runtimes.calls.length > count && view.status === 'succeeded' && view;
+    });
+  };
+  const main = await send(await chat.main(owner, profileId), { text: 'Logs\nDaily backups' });
+  const messageId = main.messages[0].id;
+  const { nativeSessionId } = await send(main, {
+    text: 'Compare as annotated\nHidden context',
+    displayText: 'Compare as annotated',
+    quotes: [
+      { mode: 'selection', messageId, text: 'backups', comment: 'Four weeks' },
+      { mode: 'selection', messageId, text: 'Logs', comment: 'Seven days' },
+    ],
+  });
+  const side = await chat.resumeHistorySession(owner, profileId, { nativeSessionId });
+  await send(side, {
+    text: 'Check again',
+    quotes: [
+      {
+        mode: 'message',
+        messageId: side.messages[0].id,
+        comment: 'Confirm both\r\nReport changes',
+      },
+      { mode: 'selection', messageId: side.messages[0].id, text: 'Logs' },
+    ],
+  });
+  const reference = await bundle.referenceProviders(owner)[0].read({ id: nativeSessionId });
+  await chat.selectRuntime(owner, side.conversationId, { profileId: 'second' });
+  await send(side, { text: 'Continue' });
+  for (const text of [reference.content, runtimes.calls.at(-1).context.instruction]) {
+    assert.ok(
+      text.includes('Compare as annotated\n\n> backups\n↳ Four weeks\n\n> Logs\n↳ Seven days'),
+    );
+    assert.ok(
+      text.includes(
+        'Check again\n\n> Logs\n> Daily backups\n↳ Confirm both\n↳ Report changes\n\n> Logs',
+      ),
+    );
+    assert.equal(text.match(/^↳ /gm)?.length, 4);
+    assert.equal(text.split('Check again').length, 2);
+    assert.doesNotMatch(text, /Hidden context|Quoted messages/);
+  }
 });
 
 test('a reference interleaves Main and sidechat messages in the same native session', async (t) => {

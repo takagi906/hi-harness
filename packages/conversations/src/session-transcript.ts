@@ -189,7 +189,7 @@ export function readTranscript(
           // Paged chat history preserves structure. Session references consume plain text.
           return page
             ? [{ ...message, quotes: value.quotes }]
-            : [{ ...message, text: item.text || quoteHistoryText(value.quotes) }];
+            : [{ ...message, text: quoteHistoryText(item.text, value.quotes) }];
         }),
       );
       if (entries.length <= limit) break;
