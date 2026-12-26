@@ -197,11 +197,11 @@ export function chatAttachmentContentPath(attachmentId: string): string {
   return '/v1/chat/attachments/' + encodeURIComponent(attachmentId) + '/content';
 }
 
-function messageQuoteFields(quotes: readonly ChatQuoteInput[], visibleText: string) {
+function messageQuoteFields(quotes: readonly ChatQuoteInput[]) {
   if (!quotes.length) return {};
   // V1 validates quote keys strictly, even when the comment is blank.
   const { comment, ...quote } = quotes[0]!;
-  if (quotes.length === 1 && !comment?.trim() && visibleText.trim()) return { quote };
+  if (quotes.length === 1 && !comment?.trim()) return { quote };
   return { quotes };
 }
 
@@ -271,7 +271,7 @@ export function createChatClient(transport: ChatTransport, options?: { includeEv
     const receipt = display !== null && typeof display === 'object';
     const displayText = receipt ? display.displayText : display;
     if (!Array.isArray(quotes)) throw new TypeError('Expected an array of message quotes');
-    const fields = messageQuoteFields(quotes, displayText ?? text);
+    const fields = messageQuoteFields(quotes);
     const useV2 = 'quotes' in fields;
     const base = useV2 ? '/v1/chat/v2/conversations/' + encodeURIComponent(id) : path(id);
     const route = base + '/messages' + (receipt ? '?response=receipt' : '');

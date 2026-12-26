@@ -26,7 +26,7 @@ v1.3.0 支持通过以下接口分别管理 Antigravity 和 Gemini CLI 的 Gemin
 
 ## 发送消息引用
 
-`send` 的第六个参数接收有序数组。原来传单条引用的调用方改为传 `[quote]`。无引用的消息，以及有可见正文且无批注的单条引用，都使用 V1。
+`send` 的第六个参数接收有序数组。原来传单条引用的调用方改为传 `[quote]`。无引用或只有一条无批注的引用时，SDK 使用 V1。只发附件、不写文字时也遵循这条规则。
 
 ```ts
 await chat.send(id, '比较一下', clientMessageId, undefined, undefined, [

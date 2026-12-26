@@ -13,7 +13,8 @@ test('send uses one POST and keeps the legacy wire format when it can represent 
     ['Hello', [], v1, {}],
     ['Explain', [a], v1, { quote: a }],
     ['Explain', [{ ...b, comment: '  ' }], v1, { quote: b }],
-    ['', [a], v2, { quotes: [a] }],
+    ['', [a], v1, { quote: a, attachmentIds: ['photo'] }],
+    ['', [a], v1, { quote: a }],
     ['Explain', [{ ...b, comment: 'Why?' }], v2, { quotes: [{ ...b, comment: 'Why?' }] }],
     ['Compare', [b, a, b], v2, { quotes: [b, a, b] }],
   ]) {
@@ -25,14 +26,24 @@ test('send uses one POST and keeps the legacy wire format when it can represent 
         return snapshot;
       },
     });
-    assert.equal(await client.send('chat 1', text, 'm', undefined, undefined, quotes), snapshot);
+    const result = await client.send(
+      'chat 1',
+      text,
+      'm',
+      undefined,
+      undefined,
+      quotes,
+      undefined,
+      fields.attachmentIds,
+    );
+    assert.equal(result, snapshot);
     assert.deepEqual(calls, [
       { path, method: 'POST', body: { text, clientMessageId: 'm', ...fields } },
     ]);
   }
 });
 
-test('hidden context is not a visible body and a receipt retry preserves the submitted payload', async () => {
+test('a V2 receipt retry preserves the submitted quotes, hidden context and attachments', async () => {
   const calls = [];
   const receipt = { messageId: 'accepted' };
   const client = createChatClient({
@@ -46,7 +57,7 @@ test('hidden context is not a visible body and a receipt retry preserves the sub
   const event = { eventId: 'event' };
   const files = ['file'];
   const options = { response: 'receipt', displayText: '' };
-  const submit = () => client.send('chat 1', 'context', 'm', options, refs, [a], event, files);
+  const submit = () => client.send('chat 1', 'context', 'm', options, refs, [a, b], event, files);
   await assert.rejects(submit(), /timeout/);
   assert.equal(calls.length, 1);
   assert.equal(await submit(), receipt);
@@ -58,7 +69,7 @@ test('hidden context is not a visible body and a receipt retry preserves the sub
       clientMessageId: 'm',
       displayText: '',
       references: refs,
-      quotes: [a],
+      quotes: [a, b],
       eventReference: event,
       attachmentIds: files,
     },

@@ -26,7 +26,7 @@ Earlier versions could close a turn before dispatch. Only those failed inputs sh
 
 ## Send message quotes
 
-Pass an ordered array as the sixth argument to `send`. Wrap an existing single quote in `[quote]`. Messages without quotes and single quotes with visible text and no comment use V1.
+Pass an ordered array as the sixth argument to `send`. Wrap an existing single quote in `[quote]`. The SDK uses V1 for messages with no quotes or one uncommented quote, even when the message contains only an attachment and no caption.
 
 ```ts
 await chat.send(id, 'Compare these', clientMessageId, undefined, undefined, [
