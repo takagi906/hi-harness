@@ -58,7 +58,7 @@ export function QuoteList(props: DraftList | SentList) {
           collisionPadding={12}
           onCloseAutoFocus={(event) => {
             if (!pendingAction.current) return;
-            event.preventDefault();
+            if (draft) event.preventDefault();
             pendingAction.current();
             pendingAction.current = null;
           }}

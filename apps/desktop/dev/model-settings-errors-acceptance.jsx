@@ -290,6 +290,51 @@ async function verifyChatFeedback(language) {
   }
 }
 
+async function verifySentQuoteFocus() {
+  const quote = {
+    mode: 'message',
+    messageId: 'earlier',
+    role: 'assistant',
+    text: 'Earlier answer',
+    createdAt: '2026-12-10T10:00:00Z',
+  };
+  const initialChat = {
+    ...chat,
+    hasEarlier: true,
+    messages: [{ id: 'reply', role: 'user', text: 'Compare', createdAt: quote.createdAt, quote }],
+  };
+  const root = createRoot(document.querySelector('#root'));
+  const get = client.get;
+  try {
+    await act(async () =>
+      root.render(
+        <>
+          <ChatWithSettings initialChat={initialChat} />
+          <DesktopToastLayer />
+        </>,
+      ),
+    );
+    client.get = async () => {
+      throw Error('History unavailable');
+    };
+    const trigger = document.querySelector('.sent-quote');
+    trigger.focus();
+    await act(async () => trigger.click());
+    const row = document.querySelector('.sent-quote-list .draft-quote-jump');
+    row.focus();
+    await act(async () => row.click());
+    // The popover restores focus after unmount.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    if (!document.body.textContent.includes(t('desktop.chat.originalMessageUnavailable')))
+      throw Error('A failed history lookup should show the original message error');
+    if (document.activeElement !== trigger)
+      throw Error('A failed history lookup should return focus to the sent quote');
+  } finally {
+    client.get = get;
+    await act(async () => root.unmount());
+  }
+}
+
 async function verifyMissingRuntime(language) {
   window.__hhDesktopLanguage = language;
   localStorage.setItem('hh.desktop.language', language);
@@ -408,5 +453,6 @@ for (const language of ['zh-CN', 'en']) {
   for (const replyAt of ['chat', 'settings', 'after-close']) await verify(language, replyAt);
   await verifyMissingRuntime(language);
   await verifyChatFeedback(language);
+  await verifySentQuoteFocus();
 }
 document.documentElement.dataset.verification = 'passed';
